@@ -561,7 +561,7 @@
           <div class="field full"><label>Rush &amp; after-hours</label>
             <div class="checkbox-group">
               <label class="checkbox-row"><input type="checkbox" name="cr_addon_rush">Add rush service (no extra charge)</label>
-              <label class="checkbox-row"><input type="checkbox" name="cr_addon_afterhours">After-hours delivery (+$50)</label>
+              <label class="checkbox-row"><input type="checkbox" name="cr_addon_afterhours">After-hours delivery (no extra charge)</label>
             </div>
           </div>
           <div class="field full"><label>Other details (no extra charge)</label>
@@ -576,14 +576,13 @@
         <span class="section-label">When Works For You</span>
         <div class="field-grid">
           <div class="field"><label>Preferred date <span class="req">*</span></label>
-            <input type="date" name="pref_date" required><div class="error-msg">Please choose a date.</div>
-            <div class="hint">Saturdays &amp; Sundays add a $75 weekend fee.</div></div>
+            <input type="date" name="pref_date" required><div class="error-msg">Please choose a date.</div></div>
           <div class="field"><label>Preferred time <span class="req">*</span></label>
             <select name="pref_time" id="pref_time" required>
               <option value="">Select one</option>
               <option>Morning (8–11am)</option><option>Midday (11am–2pm)</option>
               <option>Afternoon (2–5pm)</option><option>Early evening (5–7pm)</option>
-              <option>After 7:00 PM (+$50 after-hours fee)</option>
+              <option>After 7:00 PM</option>
               <option value="Specific time">Specific time…</option>
             </select><div class="error-msg">Please choose a time.</div></div>
           <div class="field full" id="pref_time_specific_wrap" style="display:none;">
@@ -758,7 +757,7 @@
     mi_addon_rush: "Rush turnaround", mi_addon_photos: "Extra photo documentation", mi_addon_interior: "Interior access needed",
     ii_addon_rush: "Rush turnaround", ii_addon_photos: "Extra photo documentation", ii_addon_interior: "Interior access needed",
     cr_addon_rush: "Rush service",
-    cr_addon_signature: "Signature confirmation required", cr_addon_afterhours: "After-hours delivery (+$50)"
+    cr_addon_signature: "Signature confirmation required", cr_addon_afterhours: "After-hours delivery"
   };
 
   var SERVICE_FIELD_KEYS = {
@@ -783,8 +782,8 @@
   var IRS_RATE = 0.76;          // IRS business mileage rate, effective Jul 2026 — irs.gov/tax-professionals/standard-mileage-rates; revisit periodically
   var TRIP_FEE_MIN = 25;        // minimum trip fee, mobile appointments only (not courier)
   var TRIP_FEE_PER_MILE = 1.25; // targets $50/hr of drive time at an average 40 mph (1 mi per 90 sec): $50 / 40 = $1.25/mi. Charged in place of the $25 minimum once mileage pushes past it.
-  var AFTER_HOURS_FEE = 50;     // appointments after 7:00 PM
-  var WEEKEND_FEE = 75;         // Saturday/Sunday appointments
+  var AFTER_HOURS_FEE = 0;      // after 7:00 PM fee paused 2026-12-30 (was 50)
+  var WEEKEND_FEE = 0;          // weekend fee paused 2026-12-30 (was 75)
   // Rush/same-day surcharge eliminated (2026-10) — kept as $0 so the checkbox still flags urgency to Jeremy without charging for it.
   var RUSH_FEE = 0;
 
@@ -931,16 +930,16 @@
       if(parts.length === 3 && !parts.some(isNaN)){
         var d = new Date(parts[0], parts[1]-1, parts[2]);
         var day = d.getDay();
-        if(day === 0 || day === 6) lines.push({ label: 'Weekend appointment', amount: WEEKEND_FEE });
+        if(WEEKEND_FEE && (day === 0 || day === 6)) lines.push({ label: 'Weekend appointment', amount: WEEKEND_FEE });
       }
     }
     var isAfter7 = false;
-    if(timeChoice === 'After 7:00 PM (+$50 after-hours fee)'){ isAfter7 = true; }
+    if(timeChoice === 'After 7:00 PM'){ isAfter7 = true; }
     else if(timeChoice === 'Specific time' && specificTime){
       var m = /^(\d{1,2}):(\d{2})/.exec(specificTime);
       if(m){ var hh = parseInt(m[1],10); if(!isNaN(hh) && hh >= 19) isAfter7 = true; }
     }
-    if(isAfter7) lines.push({ label: 'After 7:00 PM appointment', amount: AFTER_HOURS_FEE });
+    if(AFTER_HOURS_FEE && isAfter7) lines.push({ label: 'After 7:00 PM appointment', amount: AFTER_HOURS_FEE });
     return lines;
   }
 
@@ -1081,7 +1080,7 @@
 
     var sched = scheduleLines();
     var alreadyAfterHours = sched.some(function(l){ return l.label.indexOf('After 7:00 PM') === 0; });
-    if(checked('cr_addon_afterhours') && !alreadyAfterHours){
+    if(AFTER_HOURS_FEE && checked('cr_addon_afterhours') && !alreadyAfterHours){
       lines.push({ label: 'After-hours delivery', amount: AFTER_HOURS_FEE });
       total += AFTER_HOURS_FEE;
     }
